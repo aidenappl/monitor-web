@@ -2,7 +2,7 @@
 # Optimized for smaller image size using standalone output
 
 # ---- Build Stage ----
-FROM node:20-alpine AS builder
+FROM node:24-alpine AS builder
 
 WORKDIR /app
 
@@ -27,7 +27,7 @@ RUN --mount=type=cache,id=monitor-web-next,target=/app/.next/cache --mount=type=
     MONITOR_API_KEY=$(cat /run/secrets/MONITOR_API_KEY) npm run build
 
 # ---- Runtime Stage ----
-FROM node:20-alpine AS runner
+FROM node:24-alpine AS runner
 
 # Add curl for health checks
 RUN apk add --no-cache curl && \

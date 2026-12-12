@@ -23,8 +23,8 @@ sessions, SSO); this app is a cookie-driven client of it.
 
 ## 2. Stack & dependencies
 
-- **Next.js 16.4** (App Router, Turbopack) · **React 19.3** · **TypeScript** (`strict`).
-  ⚠️ Not below Next 16.4 — see §5 "Hydration". `eslint-config-next` **16.4.2** brings
+- **Next.js 16.5** (App Router, Turbopack) · **React 19.3** · **TypeScript** (`strict`).
+  ⚠️ Not below Next 16.4 — see §5 "Hydration". `eslint-config-next` **16.5.1** brings
   `eslint-plugin-react-hooks` 7.1 and its React Compiler rules, enforced by `npm run lint`:
   no synchronous setState in an effect (derive it, reset it while rendering, or set it from a
   `.then` / event handler), no ref reads during render. ⚠️ The rule treats every setState in
