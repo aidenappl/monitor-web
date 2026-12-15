@@ -402,7 +402,60 @@ function guardOneOffSpinners() {
   return files.length;
 }
 
-const scanned = guardProjectParamReads() + guardChannelConfigReads() + guardOneOffSpinners();
+/* ───────────────────────────────────────────────────────────────────────────
+ * GUARD 4 — every HTTP method the services send is exported by the API proxy.
+ *
+ * The bug (APL-417): `reqEditIssueComment` sent PATCH, but
+ * `src/app/api/monitor/[...path]/route.ts` exported only GET, POST, PUT and
+ * DELETE. Next answered 405 before monitor-core saw the request, so editing a
+ * comment always failed with a generic toast. Nothing typed or tested the
+ * pairing, so the next new method would fail the same quiet way.
+ * ─────────────────────────────────────────────────────────────────────────── */
+
+const PROXY_ROUTE = join(SRC, "app", "api", "monitor", "[...path]", "route.ts");
+const SERVICES_DIR = join(SRC, "services");
+
+function guardProxyMethods() {
+  let route;
+  try {
+    route = stripComments(readFileSync(PROXY_ROUTE, "utf8"));
+  } catch {
+    reportBroken("guard 4 (proxy methods)", `cannot read ${rel(PROXY_ROUTE)}. Update PROXY_ROUTE.`);
+    return 0;
+  }
+  const exported = new Set(
+    [...route.matchAll(/export\s+async\s+function\s+(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b/g)].map(
+      (m) => m[1],
+    ),
+  );
+  const files = walk(SERVICES_DIR);
+  let uses = 0;
+  for (const file of files) {
+    const code = stripComments(readFileSync(file, "utf8"));
+    for (const m of code.matchAll(/\bmethod:\s*"([A-Z]+)"/g)) {
+      uses++;
+      if (!exported.has(m[1])) {
+        report(
+          file,
+          lineOf(code, m.index),
+          `sends ${m[1]}, but ${rel(PROXY_ROUTE)} doesn't export ${m[1]}: Next answers ` +
+            `405 before monitor-core sees it. Export it there with forward(req, path, "${m[1]}").`,
+        );
+      }
+    }
+  }
+  if (exported.size === 0 || uses === 0) {
+    reportBroken(
+      "guard 4 (proxy methods)",
+      `found ${exported.size} exported method(s) and ${uses} service method use(s). ` +
+        "THIS GUARD IS BROKEN, NOT THE CODE: check its regexes and paths.",
+    );
+  }
+  return files.length;
+}
+
+const scanned =
+  guardProjectParamReads() + guardChannelConfigReads() + guardOneOffSpinners() + guardProxyMethods();
 
 // Reported first and separately: a broken guard makes every other line of output
 // untrustworthy, including a clean bill of health from the other check.
@@ -430,4 +483,4 @@ if (broken.length > 0 || violations.length > 0) process.exit(1);
 
 // The count is printed on the SUCCESS path too, so a sudden drop that still
 // clears the floors is visible in a CI log rather than only in a failure.
-console.log(`✔ guards: 3 checks passed (${scanned} files scanned)`);
+console.log(`✔ guards: 4 checks passed (${scanned} files scanned)`);
