@@ -137,7 +137,7 @@ src/
     unauthorized/page.tsx   # 403 landing (error_code 4003). Names the signed-in account; "Sign out and use another account"
     pending/page.tsx        # Parked-account landing (error_code 4004). Names the account, re-checks approval every 30 s — see §6
     api/
-      monitor/[...path]/route.ts  # Main proxy → ${UPSTREAM}/* (forwards cookies + X-CSRF-Token, relays Set-Cookie)
+      monitor/[...path]/route.ts  # Main proxy → ${UPSTREAM}/* (GET/POST/PUT/PATCH/DELETE; forwards cookies + X-CSRF-Token, relays Set-Cookie)
       monitor-stream/route.ts     # SSE bridge → ${UPSTREAM}/v1/events/stream
       alert-stream/route.ts       # SSE bridge → ${UPSTREAM}/v1/alerts/stream
       health/route.ts             # GET /api/health → {status:"ok"}
@@ -291,7 +291,7 @@ public/
   sso/*.svg                 # Monochrome marks for bundled:<slug> SSO icons (google, github, microsoft, gitlab, apple from Font
                             # Awesome Free brands, CC BY 4.0; okta, forta drawn here). Each file carries its licence comment
 scripts/
-  guards.mjs                # Dependency-free static guards run by `npm run lint`. Three recurrence checks; see §5
+  guards.mjs                # Dependency-free static guards run by `npm run lint`. Four recurrence checks; see §5
 ```
 
 ### The shared design-token layer and `components/ui/`
@@ -560,7 +560,7 @@ because a user who asked to log out must not be trapped by a failing endpoint.
 
 ### The static guards (`scripts/guards.mjs`)
 
-Three checks, run by `npm run lint`, plain Node, no dependencies. Each exists because the bug
+Four checks, run by `npm run lint`, plain Node, no dependencies. Each exists because the bug
 it catches is **invisible when it comes back** — neither produces a crash, a type error or a
 failing request, so a reviewer would have to know the history to spot it.
 
@@ -584,6 +584,11 @@ failing request, so a reviewer would have to know the history to spot it.
 3. **No `faSpinner` outside `components/ui/`.** The one-off spinners it bans were the
    layout-jump-on-load pattern; use the loading set (§5 "Loading states"). Not a crash, not a
    type error — just every page shifting when its data lands, one hand-rolled loader at a time.
+
+4. **Every HTTP method a `src/services` call sends is exported by the API proxy**
+   (`src/app/api/monitor/[...path]/route.ts`). A missing export makes Next answer 405 before
+   monitor-core sees the request: `PATCH` was missing, so editing an issue comment always
+   failed with a generic toast (APL-417). The proxy forwards the body for every method but GET.
 
 `SavedDashboard.config` is a serialised widget layout and is deliberately *not* covered —
 check 2 matches channel-shaped identifiers only, because a blanket ban would be noise and

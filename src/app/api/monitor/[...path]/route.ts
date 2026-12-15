@@ -95,14 +95,24 @@ function relay(upstream: Response, body: string): NextResponse {
  * Upstream STATUSES are relayed, never reported: monitor-core received those
  * requests and logged each one itself.
  */
+/**
+ * The methods this proxy forwards. Every method a `src/services` call sends must
+ * be exported below, or Next answers 405 before monitor-core sees the request
+ * (APL-417: PATCH was missing, so editing a comment always failed).
+ * `scripts/guards.mjs` checks the two stay in step.
+ */
+type ProxyMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
 async function forward(
     req: NextRequest,
     path: string[],
-    method: "GET" | "POST" | "PUT" | "DELETE",
+    method: ProxyMethod,
 ): Promise<NextResponse> {
     const resolved = await target(req, path);
     if ("refusal" in resolved) return resolved.refusal;
-    const body = method === "POST" || method === "PUT" ? await req.text() : undefined;
+    // Every method but GET carries its body through (PATCH edits a comment,
+    // APL-417); an empty one is sent as none.
+    const body = method === "GET" ? undefined : (await req.text()) || undefined;
 
     const started = Date.now();
     try {
@@ -171,4 +181,12 @@ export async function DELETE(
 ) {
     const { path } = await params;
     return forward(req, path, "DELETE");
+}
+
+export async function PATCH(
+    req: NextRequest,
+    { params }: { params: Promise<Params> }
+) {
+    const { path } = await params;
+    return forward(req, path, "PATCH");
 }
