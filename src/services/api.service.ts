@@ -6,7 +6,15 @@
 import { ApiResult, ApiSuccess, ApiError } from "@/types/auth.types";
 import axios, { AxiosError, AxiosRequestConfig } from "axios";
 import Cookies from "js-cookie";
-import { refreshSession, endSession } from "@/tools/session.tools";
+import {
+    refreshSession,
+    endSession,
+    canReauthInPlace,
+    requestReauth,
+} from "@/tools/session.tools";
+
+/** monitor-core's step-up refusal (routes/reauth.go): 403 "reauth_required". */
+export const ERROR_CODE_REAUTH_REQUIRED = 4011;
 import {
     currentProject,
     currentZone,
@@ -248,9 +256,36 @@ export const fetchApi = async <T>(config: AxiosRequestConfig): Promise<ApiResult
         ) {
             if (await refreshSession()) {
                 response = await executeRequest<T>(config);
+            } else if (canReauthInPlace()) {
+                // The session ended in the middle of work. Never navigate away —
+                // that is what lost half-written alert rules. Ask the person to
+                // sign in again over the page (components/Reauth.tsx) and send
+                // this request ONCE more. Concurrent 401s share one dialog.
+                // Cancelled → the 401 goes back to the caller, which shows its
+                // own failure, and the page stays as it is.
+                if (await requestReauth("expired")) {
+                    response = await executeRequest<T>(config);
+                }
+                return response;
             } else {
+                // A cold load with no session (or /login itself): nothing on
+                // the page to lose, so the full-page redirect stays.
                 endSession();
                 return response;
+            }
+        }
+
+        // Step-up (403 4011 reauth_required): confirm it's you in a popup with
+        // prompt=login, then send the refused write once more. Only where the
+        // dialog can open; otherwise the caller sees the 4011 as before.
+        if (
+            response.status === 403 &&
+            !response.success &&
+            response.error_code === ERROR_CODE_REAUTH_REQUIRED &&
+            canReauthInPlace()
+        ) {
+            if (await requestReauth("stepup")) {
+                response = await executeRequest<T>(config);
             }
         }
 

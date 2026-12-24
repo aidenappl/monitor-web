@@ -17,7 +17,7 @@ import { clearSilentSSO } from "@/tools/sso.tools";
 import { User } from "@/types/auth.types";
 import Cookies from "js-cookie";
 import { loginHref } from "@/tools/routing.tools";
-import { clearLoggedInFlag, forgetRefresh } from "@/tools/session.tools";
+import { clearLoggedInFlag, forgetRefresh, markSessionSeen } from "@/tools/session.tools";
 
 interface AuthContextValue {
   user: User | null;
@@ -39,7 +39,8 @@ const AuthContext = createContext<AuthContextValue>({
 export const useAuthContext = () => useContext(AuthContext);
 
 // Paths reachable without an authenticated session.
-const PUBLIC_PATHS = ["/login", "/unauthorized", "/pending"];
+// /reauth/done is the sign-in popup's landing page (components/Reauth.tsx).
+const PUBLIC_PATHS = ["/login", "/unauthorized", "/pending", "/reauth/done"];
 
 // The third and last place that sends a user to /login, and it carries the
 // deep link for the same reason the other two do: this fires when the session
@@ -83,7 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // pending redirect. NO API call here; see `selfLoadedRef`.
   useEffect(() => {
     // Never attempt auth on the login page itself.
-    if (pathname === "/login") {
+    if (pathname === "/login" || pathname === "/reauth/done") {
       selfLoadedRef.current = false;
       dispatch(clearUser());
       return;
@@ -110,6 +111,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadSelf = useCallback(async () => {
     const res = await reqGetSelf();
     if (res.success) {
+      // From here a 401 is a session that ended mid-work: fetchApi asks the
+      // re-auth dialog instead of redirecting (tools/session.tools.ts).
+      markSessionSeen(res.data.id);
       dispatch(setUser(res.data));
       return;
     }
@@ -141,7 +145,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   // no-op.
   useEffect(() => {
     if (selfLoadedRef.current) return;
-    if (pathname === "/login" || !Cookies.get("mon-logged-in")) return;
+    if (pathname === "/login" || pathname === "/reauth/done" || !Cookies.get("mon-logged-in")) return;
     selfLoadedRef.current = true;
     void loadSelf();
   }, [loadSelf, pathname]);

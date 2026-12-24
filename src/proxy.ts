@@ -65,6 +65,7 @@ const ALLOWED_PREFIXES = [
     "/login",       // native login + SSO buttons
     "/unauthorized",// grant/role rejection page
     "/pending",     // account awaiting approval
+    "/reauth/done", // the sign-in popup's landing page (components/Reauth.tsx)
     "/api/",        // Next.js API routes (the monitor proxy + auth)
     "/auth/refresh",// session refresh — served at the refresh cookie's own path
     "/_next/",      // Next.js internals
