@@ -17,6 +17,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { Navbar } from "@/components/Navbar";
 import { ToastProvider } from "@/components/ToastProvider";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { ReauthProvider } from "@/components/Reauth";
 import { RememberedZoneProvider } from "@/context/RememberedZoneContext";
 import { ZONE_COOKIE } from "@/tools/routing.tools";
 
@@ -71,7 +72,7 @@ export default async function RootLayout({
   // Set by proxy.ts. The Navbar returns null on these three, so its fallback
   // must not reserve space there.
   const pathname = (await headers()).get("x-mon-pathname") ?? "";
-  const navbarless = ["/login", "/pending", "/unauthorized"].includes(pathname);
+  const navbarless = ["/login", "/pending", "/unauthorized", "/reauth/done"].includes(pathname);
 
   return (
     <html
@@ -120,6 +121,9 @@ export default async function RootLayout({
                   {children}
                 </div>
                 <ToastProvider />
+                {/* "You've been signed out" / "Confirm it's you" over the page:
+                    fetchApi asks it instead of redirecting (components/Reauth.tsx). */}
+                <ReauthProvider />
               </div>
               </ConfirmProvider>
               </RememberedZoneProvider>

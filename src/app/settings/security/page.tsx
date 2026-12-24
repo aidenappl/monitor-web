@@ -22,8 +22,8 @@ import {
 import type { Identity, SSOProviderConfig } from "@/types/auth.types";
 import { reportWarn } from "@/services/monitor.service";
 import { useConfirm } from "@/components/ConfirmProvider";
-import { ssoHref } from "@/components/sso-provider-buttons";
-import { ssoLoginHref } from "@/tools/sso.tools";
+import { REAUTH_STARTED_KEY } from "@/components/Reauth";
+import { ERROR_CODE_REAUTH_REQUIRED } from "@/services/api.service";
 import { formatDateTime, useDateTimePrefs } from "@/tools/datetime.tools";
 import { Skeleton, SkeletonRows } from "@/components/ui/skeleton";
 import { ButtonSpinner } from "@/components/ui/spinner";
@@ -31,40 +31,20 @@ import { Checkbox } from "@/components/ui/checkbox";
 
 const MIN_PASSWORD_LENGTH = 8;
 
-// monitor-core's step-up refusal: adding a FIRST password to an SSO-only
-// account needs a sign-in younger than 10 minutes (403, message
-// "reauth_required"). An older core never sends it, and the refusal then falls
-// through to the ordinary error path.
-const ERROR_CODE_REAUTH_REQUIRED = 4011;
-// Where the step-up round trip comes back to, and how long its "you're
-// confirmed" note stays believable — the server's own window.
-const REAUTH_RETURN = "/settings/security";
-const REAUTH_KEY = "mon-reauth-started-at";
+// Step-up (403 4011 reauth_required, adding a FIRST password to an SSO-only
+// account) is handled by fetchApi: it opens "Confirm it's you" over this page
+// (components/Reauth.tsx), signs in in a popup with prompt=login, and sends the
+// PUT once more. This page sees the 4011 only when the person cancelled.
+//
+// The in-tab fallback (a blocked popup) comes back here; the note below says
+// so for as long as the server's own window lasts.
+const REAUTH_KEY = REAUTH_STARTED_KEY;
 const REAUTH_WINDOW_MS = 10 * 60_000;
-
-// SSO login is a full-page redirect to the API host (see login/page.tsx).
-const API_BASE = (process.env.NEXT_PUBLIC_MONITOR_API_URL || "").replace(/\/+$/, "");
 
 // Prettify a provider slug for display (e.g. "google" → "Google").
 function providerLabel(slug: string): string {
     if (slug === "password") return "Password";
     return slug.charAt(0).toUpperCase() + slug.slice(1);
-}
-
-// The admin-configured name, not the slug ("Forta", not "forta-prod").
-// display_name is usually a whole button label ("Continue with Forta"), so the
-// verb is stripped the same way the login page's silent-SSO shell does.
-function reauthLabel(p: SSOProviderConfig): string {
-    return p.display_name?.replace(/^(continue|sign in) with /i, "").trim() || providerLabel(p.name);
-}
-
-/** Notes the step-up start, so the page can say "you're confirmed" on return. */
-function markReauthStarted() {
-    try {
-        sessionStorage.setItem(REAUTH_KEY, String(Date.now()));
-    } catch {
-        // Only costs the "you're confirmed" note on the way back.
-    }
 }
 
 type PwField = "current" | "new" | "confirm";
@@ -205,8 +185,6 @@ export default function SecurityPage() {
     const ssoIdentities = identities.filter((i) => i.provider !== "password");
     const linkedSlugs = new Set(identities.map((i) => i.provider));
     const connectable = providers.filter((p) => !linkedSlugs.has(p.name));
-    // The providers this account can step up through: ones it is linked to.
-    const reauthProviders = providers.filter((p) => linkedSlugs.has(p.name));
 
     const handleUnlink = async (identity: Identity) => {
         const label = providerLabel(identity.provider);
@@ -255,24 +233,6 @@ export default function SecurityPage() {
         }
         setAccountError(res.error_message || "Failed to start the connection");
         setLinking(null);
-    };
-
-    /**
-     * Step-up: a full SSO sign-in with prompt=login (the provider must ask for
-     * credentials, not reuse its session) that comes back here. The callback
-     * stamps a fresh auth time on the session, which is what PUT /auth/self
-     * checks.
-     */
-    const startReauth = (provider: SSOProviderConfig) => {
-        const base = ssoHref(API_BASE, provider.login_url);
-        if (!base) {
-            setPasswordError({ field: null, message: "This provider's sign-in link is invalid." });
-            return;
-        }
-        const u = new URL(ssoLoginHref(base, { next: REAUTH_RETURN }));
-        u.searchParams.set("prompt", "login");
-        markReauthStarted();
-        window.location.assign(u.toString());
     };
 
     const fail = (field: PwField | null, message: string) => {
@@ -593,27 +553,16 @@ export default function SecurityPage() {
                                         </p>
                                         <p className="text-sm text-amber-700 dark:text-amber-300">
                                             Adding a password needs a sign-in from the last 10
-                                            minutes. Sign in again and you&apos;ll come back
-                                            here to set it — your password was not saved.
+                                            minutes. Your password was not saved yet: confirm
+                                            in the sign-in window and it is saved, with
+                                            nothing on this page lost.
                                         </p>
-                                        {reauthProviders.length > 0 ? (
-                                            <div className="flex flex-wrap gap-2">
-                                                {reauthProviders.map((p) => (
-                                                    <button
-                                                        key={p.name}
-                                                        type="button"
-                                                        onClick={() => startReauth(p)}
-                                                        className="inline-flex min-h-10 sm:min-h-9 items-center px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
-                                                    >
-                                                        Sign in again with {reauthLabel(p)}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                        ) : (
-                                            <p className="text-sm text-amber-700 dark:text-amber-300">
-                                                Sign out and back in, then return to this page.
-                                            </p>
-                                        )}
+                                        <button
+                                            type="submit"
+                                            className="inline-flex min-h-10 sm:min-h-9 items-center px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                                        >
+                                            Confirm it&apos;s you and save
+                                        </button>
                                     </div>
                                 )}
                                 {reauthed && !reauthNeeded && !passwordSuccess && (

@@ -556,7 +556,7 @@ export function Navbar() {
     }, [hrefFor, paletteOpen]);
 
     useEffect(() => {
-        if (pathname === "/unauthorized" || pathname === "/login" || pathname === "/pending") return;
+        if (pathname === "/unauthorized" || pathname === "/login" || pathname === "/pending" || pathname === "/reauth/done") return;
         let gPressedAt = 0;
         const onKey = (e: KeyboardEvent) => {
             if (e.defaultPrevented || e.repeat) return;
@@ -632,7 +632,7 @@ export function Navbar() {
         [],
     );
 
-    if (pathname === "/unauthorized" || pathname === "/login" || pathname === "/pending") return null;
+    if (pathname === "/unauthorized" || pathname === "/login" || pathname === "/pending" || pathname === "/reauth/done") return null;
 
     const linkClass = (item: NavItem, idle: string) =>
         `rounded-md px-2.5 py-1.5 text-[13px] font-medium transition-colors ${

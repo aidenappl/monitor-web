@@ -214,3 +214,56 @@ export function endSession(): void {
     );
   }
 }
+
+/**
+ * ─────────────────────────────────────────────────────────────────────────────
+ * Signing in again OVER the page (tools/reauth.tools.ts, components/Reauth.tsx).
+ *
+ * Before this, a dead session in the middle of work was a full-page redirect to
+ * /login (`endSession`) and the step-up for a first password was a full-page
+ * SSO round trip — either way a half-written alert rule or dashboard edit was
+ * gone. Now, once THIS TAB has had a session (`markSessionSeen`, set when
+ * /auth/self answers), fetchApi asks the mounted <ReauthProvider> instead: it
+ * opens "You've been signed out" (or "Confirm it's you" for 4011), the person
+ * signs in in a popup or inline, and the refused request is retried once.
+ *
+ * `endSession` stays for the cases with nothing to lose: a cold load with no
+ * session (the handler is never asked, because no session was seen) and the
+ * /login page itself.
+ * ─────────────────────────────────────────────────────────────────────────────
+ */
+export type ReauthKind = "expired" | "stepup";
+type ReauthHandler = (kind: ReauthKind) => Promise<boolean>;
+
+let reauthHandler: ReauthHandler | null = null;
+let seenUserId: number | null = null;
+
+/** Registered by <ReauthProvider> while it is mounted; null unregisters. */
+export function setReauthHandler(h: ReauthHandler | null): void {
+  reauthHandler = h;
+}
+
+/** AuthContext calls this when /auth/self answers: this tab has a session now. */
+export function markSessionSeen(userId: number): void {
+  seenUserId = userId;
+}
+
+/** The user this tab signed in as, or null before /auth/self answered. */
+export function sessionUserId(): number | null {
+  return seenUserId;
+}
+
+/**
+ * Whether a refusal can be handled over the page: a session was seen here, the
+ * dialog is mounted, and this is not a page that is itself about signing in.
+ */
+export function canReauthInPlace(): boolean {
+  if (typeof window === "undefined" || !reauthHandler || seenUserId == null) return false;
+  const p = window.location.pathname;
+  return p !== "/login" && p !== "/reauth/done";
+}
+
+/** Asks the dialog; resolves true once the person has signed in again. */
+export function requestReauth(kind: ReauthKind): Promise<boolean> {
+  return reauthHandler ? reauthHandler(kind) : Promise.resolve(false);
+}

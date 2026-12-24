@@ -8,7 +8,8 @@
     "build": "next build",
     "start": "next start",
     "guards": "node scripts/guards.mjs",
-    "lint": "eslint && npm run guards"
+    "lint": "eslint && npm run guards",
+    "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {
     "@aidenappleby/keyring-js": "^1.0.0",
