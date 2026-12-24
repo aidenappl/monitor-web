@@ -135,6 +135,8 @@ src/
                             # (old /admin/* page URLs 307 here via next.config.ts redirects())
     login/page.tsx          # Native email/password form + per-provider SSO buttons; silent-SSO shell with a "Sign in another way" escape
     unauthorized/page.tsx   # 403 landing (error_code 4003). Names the signed-in account; "Sign out and use another account"
+    reauth/done/page.tsx    # Where the sign-in POPUP lands (monitor-core's SSO callback → return_url=/reauth/done): tells the opener
+                            # (postMessage, target = this origin; + BroadcastChannel "mon-auth") and closes. Public, navbarless — see §6 "Re-authentication"
     pending/page.tsx        # Parked-account landing (error_code 4004). Names the account, re-checks approval every 30 s — see §6
     api/
       monitor/[...path]/route.ts  # Main proxy → ${UPSTREAM}/* (GET/POST/PUT/PATCH/DELETE; forwards cookies + X-CSRF-Token, relays Set-Cookie)
@@ -154,7 +156,10 @@ src/
     routing.tools.ts        # Pure route/scope helpers — zone segment, project param, ?next round-trip,
                             # the TWO predicates (routesToZone vs isZoneScopedPath), publishScope/readScope
     stream.tools.ts         # MAX_STREAM_ATTEMPTS + probeStreamRefusal() — how an SSE refusal becomes visible
-    session.tools.ts        # refreshSession() — the ONE refresh single-flight — endSession(), and clearLoggedInFlag()
+    session.tools.ts        # refreshSession() — the ONE refresh single-flight — endSession(), clearLoggedInFlag(), and the
+                            # re-auth gate fetchApi asks (markSessionSeen, canReauthInPlace, requestReauth, setReauthHandler)
+    reauth.tools.ts         # Pure popup helpers: signInURL (control-plane /auth/ allowlist), openSignInPopup — the app's ONLY
+                            # window.open — isReauthMessage (origin check), listenForSignIn, announceSignedIn. Tested by reauth.tools.test.ts
                             # (removes mon-logged-in host-only AND on every parent domain — see §6 Auth model)
     sso.tools.ts            # silent SSO (prompt=none) on /login, its loop guard, cancelSilentSSO(), SSO login hrefs with return_url,
                             # the "last used" hint (rememberSignInMethod/lastSignInMethod → localStorage mon-last-sign-in)
@@ -208,6 +213,8 @@ src/
     admin/ProjectFormModal.tsx  # Create/rename a project inside one zone. No probe step — a project has no second box to point at
     admin/RetireDialog.tsx  # The retirement confirmation. Says what is spent (the slug, forever) and what is NOT done (no teardown; ingestion continues)
     FailureState.tsx        # FailureState (block) + FailureNote (inline) — the "DOWN is not EMPTY" vocabulary. See §5.
+    Reauth.tsx              # <ReauthProvider> (root layout): "You've been signed out" / "Confirm it's you" over the page —
+                            # password inline, SSO in a popup, blocked-popup fallback, signed-out bar. See §6 "Re-authentication"
     ConfirmProvider.tsx     # useConfirm(): promise-based confirm dialog on ui/modal (destructive + type-to-confirm). Mounted in the root layout. NEVER window.confirm
     BulkActionBar.tsx       # The floating "N selected" bar every bulk-capable list uses
     admin/sso/
@@ -430,12 +437,14 @@ dev build         # next build
 dev lint          # eslint + the static guards (npm run lint → `eslint && npm run guards`)
 dev typecheck     # tsc --noEmit
 dev check         # lint + prettier check + typecheck
+npm test          # node --test 'src/**/*.test.ts' — dependency-free unit tests (Node 24 strips the types)
 ```
 
 > ⚠️ **`npm run lint` runs `scripts/guards.mjs` as well as ESLint**, and a guard violation
 > exits non-zero exactly like a lint error. `npm run guards` runs them alone. They are
 > plain Node with no dependencies — there is **no test framework in this repo and none is
-> being added**; these checks are about the SHAPE of the source, which a runtime test
+> being added** (`npm test` is bare `node --test` over `*.test.ts` files with no "@/"
+> imports, which is why `tsconfig.json` sets `allowImportingTsExtensions`); these checks are about the SHAPE of the source, which a runtime test
 > could not see anyway. Each check carries the bug it prevents in a comment above it. See §5.
 
 > ⚠️ **`npm ci` before building.** `node_modules/` is not committed and `next build`/`tsc`
@@ -470,7 +479,11 @@ There is **ONE HTTP layer**: `src/services/api.service.ts`.
   the double-submit half the server checks. Several `/v1` query endpoints are POST-with-body
   **reads**, so this is not optional;
 - on `401`, runs `refreshSession()` — the **shared** single-flight in `tools/session.tools.ts` —
-  and retries once; on failure calls `endSession()`;
+  and retries once. When the refresh fails: in a tab that **had** a session (`markSessionSeen`,
+  set when `/auth/self` answers) it asks `<ReauthProvider>` (`requestReauth("expired")`) and,
+  once the person has signed in again, sends the request **once** more; otherwise (a cold
+  load, `/login`) it calls `endSession()`. See §6 "Re-authentication";
+- on `403 4011` (`reauth_required`) the same: `requestReauth("stepup")`, then one retry;
 - on `403` redirects by `error_code`: `4003` → `/unauthorized`, `4004` → `/pending`.
 
 Consumers: `services/api.ts` (query + admin surface), `services/auth.service.ts`,
@@ -1506,13 +1519,44 @@ identity-provider SDK and no provider-specific component** — every IdP configu
   ⚠️ **Adding a FIRST password needs a recent sign-in (step-up).** A password outlives the SSO
   grant, so monitor-core refuses a `PUT /auth/self` that adds one unless the session's
   `auth_time` (a JWT claim) is under 10 minutes old: **403 `error_code 4011`**
-  (`reauth_required`). `fetchApi` routes only 4003/4004, so the page handles 4011 itself: a
-  "Confirm it's you" panel with one button per **linked** SSO provider →
-  `${NEXT_PUBLIC_MONITOR_API_URL}${login_url}?return_url=/settings/security&prompt=login`
-  (full-page). `sessionStorage["mon-reauth-started-at"]` lets the page say "you signed in again
-  — set it within 10 minutes" on return. An older core without 4011 falls through to the
-  ordinary error. **Do not add 4011 to `fetchApi`'s 403 routing** — it is not a role denial,
-  and redirecting to `/unauthorized` would strand a user one click from success.
+  (`reauth_required`). `fetchApi` opens "Confirm it's you" over the page (linked providers only,
+  popup with `prompt=login`) and retries the PUT once, so the page sees the 4011 only when the
+  person cancelled; it then shows "Confirm it's you and save", which resubmits. The in-tab
+  fallback comes back here and `sessionStorage["mon-reauth-started-at"]` lets the page say
+  "you signed in again — set it within 10 minutes". **Do not add 4011 to the 4003/4004
+  redirects** — it is not a role denial.
+- **Re-authentication over the page** (`components/Reauth.tsx`, `tools/reauth.tools.ts`,
+  `/reauth/done`, APL-1195). A redirect to `/login` mid-work lost whatever was on screen (a
+  half-written alert rule). Now:
+  - **Session expired mid-work** (401 after the refresh failed, in a tab that had a session):
+    "You've been signed out" over the page — password inline, or SSO in a popup. Every request
+    that was waiting shares the one dialog and is sent **once** more. "Not now" returns the 401
+    to its caller (the form shows its own error and keeps its text) and leaves a "You're signed
+    out" bar with "Sign in again". If a DIFFERENT user signs in, the page reloads at `/`.
+    The full-page `/login` redirect stays only for a cold load with no session and deliberate
+    sign-out.
+  - **The popup** opens `${NEXT_PUBLIC_MONITOR_API_URL}/auth/sso/{slug}/login?prompt=login&return_url=/reauth/done`,
+    only from a click. `signInURL` accepts only that origin and an `/auth/` path, and a
+    relative return path. ⚠️ The parameter is **`return_url`**, and monitor-core accepts only
+    a relative path, which it joins to `MON_WEB_URL` (`safeReturnURL`/`webAppURL`) — so the
+    popup can only land on this web origin. No API change was needed.
+  - **One API origin for every zone.** Zones hold no accounts: sign-in, refresh and the SSO
+    callback are always the control plane's (`NEXT_PUBLIC_MONITOR_API_URL`), whichever zone
+    the page is on. The callback sets the `mon-*` cookies on `MON_COOKIE_DOMAIN`
+    (`appleby.cloud`, SameSite=Lax), so the main window's next same-origin `/api/monitor` call
+    carries them and the proxy forwards them to any zone — the same path today's full-page
+    SSO login relies on.
+  - **`/reauth/done`** posts `"mon-reauth-done"` to `window.opener` with this origin as the
+    target and on BroadcastChannel `mon-auth`, then `window.close()`, with a "you can close
+    this window" fallback. Listeners check `e.origin` against the **web** origin. While
+    waiting, the dialog offers "Open it again" and "Cancel" and re-checks `/auth/self` (bare
+    `fetch`, never `fetchApi`) on window focus. A blocked popup shows a warning, "Try again",
+    and "sign in in this tab" (warns that unsaved changes are lost).
+  - A callback ERROR (`sso_denied`…) lands the popup on `/login?error=…`, where the person can
+    sign in in the popup; the opener's focus re-check then picks the session up.
+  - Tests: `npm test` (helper: origin checks, allowlist, channel, blocked popup). The flows were
+    run in Playwright against mocked routes (alert-rule create → 401 → popup → retry once with
+    the typed rule; cancel keeps the text; security step-up → retry), never production.
 - **Admin SSO (`admin/sso/page.tsx`):** full CRUD over `/admin/sso-providers` via
   `admin.service.ts`, in a `ui/modal` dialog with presets, per-field validation and a live
   login-button preview. Client secrets are write-only (never returned — the API sends only
@@ -1558,7 +1602,7 @@ identity-provider SDK and no provider-specific component** — every IdP configu
   monitor-core's `tools/Slug.tool.go` reserves every one of them, so no zone can ever be
   created with a colliding slug and the shim can never shadow a real zone.
 
-- **Page gating:** `proxy.ts` allows `/login`, `/unauthorized`, `/pending`, `/api/`,
+- **Page gating:** `proxy.ts` allows `/login`, `/unauthorized`, `/pending`, `/reauth/done`, `/api/`,
   `/auth/refresh`, `/_next/`, `/favicon`, `/Monitor-Logo`, `/sso/` and redirects everything
   else to `/login?next=<path+search>` when `mon-logged-in` is absent. It only gates navigation —
   the JWT is validated server-side. It also stamps the `x-mon-pathname` request header, which
@@ -2312,7 +2356,11 @@ returned days would misread a burst as continuous activity.
   not rebuild the instance to change its `baseURL` — that re-registers the interceptors.
 - Same-origin only for XHR — never call `monitor-core` directly from the browser except
   the deliberate full-page **SSO login redirect** (which must hit the API host so its
-  `Set-Cookie` lands).
+  `Set-Cookie` lands) and the re-auth **popup** (§6 "Re-authentication").
+- ⚠️ **`window.open` appears exactly once, in `tools/reauth.tools.ts` `openSignInPopup`**: the
+  control plane's `/auth/` URL, from a click. Never open anything else.
+- ⚠️ **Never navigate away on a 401 in a tab that had a session** — `fetchApi` asks the re-auth
+  dialog. A new full-page redirect to `/login` is a regression of APL-1195.
 - Zone-scoped pages live under `src/app/[zone]/`; `/login`, `/pending`, `/unauthorized`,
   `/settings/*` and `/api/*` stay at the root. Adding a page means deciding
   which it is. **If the page reads or writes anything per project — API keys are the
@@ -2440,6 +2488,7 @@ npx next build         # must succeed (fix TS errors)
 npx tsc --noEmit
 npm run lint           # eslint + scripts/guards.mjs — a guard violation exits non-zero
 npm run guards         # the static guards alone
+npm test               # node --test unit tests (tools/*.test.ts)
 ```
 
 A green guard run prints the file count it examined
@@ -2480,3 +2529,21 @@ update this `AGENTS.md` and `README.md` in the same change.
 Any change to structure, stack, commands, the §8 API call inventory, or the auth model
 MUST update this file in the same change. Stale docs mislead every future agent, which is
 worse than no docs.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

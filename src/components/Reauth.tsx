@@ -365,7 +365,7 @@ export function ReauthProvider() {
       {dismissed && kind == null && (
         <div
           role="status"
-          className="fixed inset-x-3 bottom-3 z-[60] mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 text-sm text-primary shadow-2xl"
+          className="fixed inset-x-3 top-16 z-[60] mx-auto flex max-w-xl flex-wrap items-center gap-3 rounded-xl border border-border-strong bg-surface px-4 py-3 text-sm text-primary shadow-2xl"
         >
           <FontAwesomeIcon icon={faLock} className="h-4 w-4 text-muted" aria-hidden />
           <span className="min-w-0 flex-1">You&apos;re signed out. Changes won&apos;t save until you sign in again.</span>

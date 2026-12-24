@@ -101,6 +101,7 @@ zone's master key. AGENTS.md §6 has the event catalogue and the Lattice mapping
 | `dev lint` | ESLint **+ the static guards** (`npm run lint` → `eslint && npm run guards`) |
 | `npm run guards` | The static guards alone (`scripts/guards.mjs`, dependency-free Node) |
 | `dev typecheck` | `tsc --noEmit` |
+| `npm test` | Unit tests (`node --test`, dependency-free) |
 | `dev check` | lint + prettier check + typecheck |
 
 ## Project structure
