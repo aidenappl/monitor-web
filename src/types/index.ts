@@ -244,7 +244,11 @@ export interface Dashboard {
 }
 
 // API Keys
-export type APIKeyScope = "admin" | "ingest";
+/**
+ * `read` (APL-1130) queries the project's events, issues and alert history on
+ * monitor-core's read allowlist and nothing else: no writes, no key management.
+ */
+export type APIKeyScope = "admin" | "ingest" | "read";
 
 export interface APIKey {
     id: string;

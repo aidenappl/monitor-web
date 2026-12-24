@@ -116,7 +116,7 @@ src/
     [zone]/notifications/page.tsx  # Server redirect → /{zone}/settings/notifications, keeping every param (?project, ?tab)
     [zone]/settings/        # THE ZONE SETTINGS HUB (layout = ZoneSettingsFrame side nav). See §6 "Where settings live"
       page.tsx              # Server redirect → api-keys, keeping ?project
-      api-keys/page.tsx     # API keys (create, rename, revoke, bulk revoke, last used, stale) — ApiKeysTab
+      api-keys/page.tsx     # API keys (create ingest/read/admin, rename, revoke, bulk revoke, last used, stale) — ApiKeysTab
       repos/page.tsx        # Service → GitHub repo mappings — ServiceReposTab
       notifications/page.tsx  # Notification routing: the four shared reads (policies, groups, channels, rules), the flow
                             # strip, ui/tabs bound to ?tab=. Each tab lives in components/notifications/
@@ -544,7 +544,7 @@ because a user who asked to log out must not be trapped by a failing endpoint.
   `POST /v1/alert-rules/{id}/test` is a read server-side and stays visible.
 - **Every destructive action confirms**, through `useConfirm()` — never `window.confirm`, never a
   bespoke overlay. Name the thing and what is lost. Use `typeToConfirm` where the blast radius
-  is outside the page: revoking **any API key that may be in use** (ingest or admin, single or
+  is outside the page: revoking **any API key that may be in use** (ingest, read or admin, single or
   bulk — with the one ASCII phrase `revoke`, never the key's name, which may hold emoji or curly
   quotes), bulk-deleting more than 5 alert rules or all of them (`delete`), deleting an SSO provider (its slug), retiring a zone or project (`RetireDialog`, the
   slug). Only a key that provably never authenticated a request gets a plain confirm.
@@ -563,7 +563,7 @@ because a user who asked to log out must not be trapped by a failing endpoint.
   (pass its result to the Modal's `onClose` AND to Cancel).
 - **New things that act on their own start disabled**: an SSO provider (enabled = on the public
   login page the moment it is created) and an alert rule ("Create as disabled" / "Create and
-  enable"). An API key starts as `ingest`; admin scope is an explicit choice with a warning.
+  enable"). An API key starts as `ingest`; the form lists the scopes from least to most privilege (ingest, `read`, admin). `read` (APL-1130) is monitor-core's query-only scope: allowlisted read routes, no writes, no key management. Admin is an explicit choice with a warning.
 - **Bulk actions**: `useSelection(ids)` + `<Checkbox>` + `<BulkActionBar>` + `runBulk`. Pass the
   ids of the rows ON SCREEN (filtered), so a bulk action can never touch a row the user cannot
   see. `runBulk` never stops at the first failure and `toastBulkResult` reports partial

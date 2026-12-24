@@ -236,7 +236,7 @@ export async function reqListAPIKeys(): Promise<ApiResult<APIKey[]>> {
  */
 export async function reqCreateAPIKey(
     name: string,
-    scope: "admin" | "ingest" = "admin",
+    scope: APIKeyScope = "admin",
     projectSlug: string | null = null
 ): Promise<ApiResult<APIKeyCreateResult>> {
     return fetchApi<APIKeyCreateResult>({
@@ -908,7 +908,7 @@ export async function reqRetireProject(id: number): Promise<ApiResult<Project>> 
 
 // Imported here rather than in the header block: this block is append-only.
 // ES imports hoist, so position does not matter at runtime.
-import type { NotificationChannelTestResult } from "@/types";
+import type { APIKeyScope, NotificationChannelTestResult } from "@/types";
 
 /**
  * Test a channel and read the verdict. Same endpoint as

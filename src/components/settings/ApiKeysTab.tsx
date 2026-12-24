@@ -289,11 +289,12 @@ export function ApiKeysTab() {
     const bulkRevoke = async () => {
         const targets = keys.filter((k) => selection.isSelected(k.id));
         const ingest = targets.filter((k) => k.scope === "ingest");
+        // Read and admin keys both query, and both stop working the same way.
         const admin = targets.length - ingest.length;
         const anyMaybeInUse = targets.some((k) => usageOf(k).kind !== "never");
         const ok = await confirm({
             title: `Revoke ${targets.length} key${targets.length === 1 ? "" : "s"}?`,
-            description: `${targets.map((k) => k.name).join(", ")}.${ingest.length ? ` ${ingest.length} ${ingest.length === 1 ? "is an ingest key" : "are ingest keys"}: producers using ${ingest.length === 1 ? "it" : "them"} stop being accepted immediately.` : ""}${admin ? ` ${admin} ${admin === 1 ? "is an admin key" : "are admin keys"}: clients querying with ${admin === 1 ? "it" : "them"} lose access immediately.` : ""} This cannot be undone.`,
+            description: `${targets.map((k) => k.name).join(", ")}.${ingest.length ? ` ${ingest.length} ${ingest.length === 1 ? "is an ingest key" : "are ingest keys"}: producers using ${ingest.length === 1 ? "it" : "them"} stop being accepted immediately.` : ""}${admin ? ` ${admin} ${admin === 1 ? "is a query key (admin or read)" : "are query keys (admin or read)"}: clients querying with ${admin === 1 ? "it" : "them"} lose access immediately.` : ""} This cannot be undone.`,
             confirmLabel: `Revoke ${targets.length}`,
             destructive: true,
             typeToConfirm: anyMaybeInUse ? REVOKE_PHRASE : undefined,
@@ -453,7 +454,9 @@ export function ApiKeysTab() {
             className={`inline-flex items-center px-2 py-0.5 text-xs font-medium rounded-full ${
                 key.scope === "admin"
                     ? "bg-purple-100 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300"
-                    : "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
+                    : key.scope === "read"
+                      ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300"
+                      : "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300"
             }`}
         >
             {key.scope}
@@ -649,13 +652,21 @@ export function ApiKeysTab() {
                         <legend className="block text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                             Scope
                         </legend>
-                        <div className="grid gap-2 sm:grid-cols-2">
+                        {/* Least to most privilege. */}
+                        <div className="grid gap-2 sm:grid-cols-3">
                             <ScopeOption
                                 value="ingest"
                                 selected={newKeyScope}
                                 onSelect={setNewKeyScope}
                                 title="Ingest"
                                 body="Send events (POST /v1/events) only. For services, SDKs and log shippers."
+                            />
+                            <ScopeOption
+                                value="read"
+                                selected={newKeyScope}
+                                onSelect={setNewKeyScope}
+                                title="Read"
+                                body="Query this project's events, issues and alert history. Can't change anything or see keys. For agents and reports."
                             />
                             <ScopeOption
                                 value="admin"
