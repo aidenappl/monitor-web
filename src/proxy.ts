@@ -74,6 +74,8 @@ const ALLOWED_PREFIXES = [
                     // raw /public path is fetched and must not redirect to /login
                     // (it renders in the brand row on every logged-out page)
     "/sso/",        // Bundled SSO provider marks, rendered on the logged-out /login
+    "/manifest.webmanifest", // Home-screen install: browsers fetch the manifest and its
+    "/icons/",      // icons without the session cookie, so a redirect would break it
 ];
 
 /**
