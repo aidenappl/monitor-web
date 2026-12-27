@@ -276,6 +276,7 @@ src/
                             # spinner.tsx (Spinner w/ delay, ButtonSpinner, RefetchBar, LoadingBlock) and
                             # skeleton.tsx (Skeleton, SkeletonRows/Table/Cards) are THE loading set — §5 "Loading states"
   lib/utils.ts              # cn() — dependency-free class joiner
+  lib/theme-color.ts        # THEME_COLOR: the header's painted colour per theme, for <meta name="theme-color"> (§5 "Home-screen app")
   lib/monitor-server.ts     # SERVER self-telemetry: lazy Monitor from MON_TELEMETRY_* (no process handlers), serverError/serverWarn (coalesced), reportServerError (onRequestError)
   hooks/useDesktopNotifications.ts   # Desktop notification bridge over alert-stream SSE; per-browser prefs; useDesktopNotifications(priorityOf?)
   hooks/useUrlState.ts      # Page state in the query string: filters, tabs, offsets. Codecs urlString/urlInt/urlBool/urlEnum/urlCsv.
@@ -295,10 +296,14 @@ src/
   instrumentation-client.ts # Creates the browser Monitor before hydration (deliberately NO pageview/navigation events) and turns
                             # off Font Awesome's runtime CSS injection in the browser bundle (§2)
 public/
+  manifest.webmanifest      # Home-screen install (standalone, start_url "/"); proxy.ts leaves it open — §5 "Home-screen app"
+  icons/                    # icon-192/512 ("any"), maskable-512, apple-touch-icon (180, full-bleed): made by scripts/make-icons.mjs
+  favicon/                  # Browser-tab favicons (unchanged). Its site.webmanifest + web-app-manifest-*.png are no longer linked
   sso/*.svg                 # Monochrome marks for bundled:<slug> SSO icons (google, github, microsoft, gitlab, apple from Font
                             # Awesome Free brands, CC BY 4.0; okta, forta drawn here). Each file carries its licence comment
 scripts/
   guards.mjs                # Dependency-free static guards run by `npm run lint`. Four recurrence checks; see §5
+  make-icons.mjs            # `node scripts/make-icons.mjs`: renders public/icons/ from the Monitor-Logo SVGs with sharp (Next's own dep)
 ```
 
 ### The shared design-token layer and `components/ui/`
@@ -820,6 +825,39 @@ reported to Monitor: it is browser policy, not an app fault. There are no bare c
 `app/layout.tsx` renders **Skip to content** as the first Tab stop on every navbar page, targeting
 a `<div id="content" tabIndex={-1}>` around `{children}`. A wrapper rather than an id on each page's
 `<main>`, so no page has to remember it. Every page still needs exactly **one** `<h1>`.
+
+### Home-screen app (installed iPhone PWA)
+
+Aiden runs Monitor as a Home Screen app on his iPhone (Safari › Share › Add to Home Screen). The
+baseline matches agents-web; keep it when adding UI:
+
+- **Installable.** `public/manifest.webmanifest` + `public/icons/` (regenerate with
+  `node scripts/make-icons.mjs`), linked in `app/layout.tsx` `<head>` with
+  `crossOrigin="use-credentials"`. `proxy.ts` allows `/manifest.webmanifest` and `/icons/` without a
+  session — browsers fetch them cookieless, and a redirect to `/login` breaks the install.
+- **Under the status bar.** `viewport` has `viewportFit: "cover"` and `metadata.appleWebApp` a
+  `black-translucent` status bar, so the page runs under the status bar, home indicator and (landscape)
+  sensor housing. `globals.css` defines `--safe-t/r/b/l` (the `env(safe-area-inset-*)`s, **+12 px at the
+  top in `display-mode: standalone`** for iOS 26's scroll-edge band), `--top-h` (header height incl. the
+  inset) and `--app-vh` (`100dvh`, `100vh` fallback). **Every edge-pinned surface pads itself with them
+  as Tailwind arbitrary values**: the header (`pt-[var(--safe-t)]` + left/right), the phone nav sheet
+  (`top-[var(--top-h)]`, bottom/side padding), `Modal`'s backdrop and `max-h`, `EventDetailPanel`, the
+  signed-out banner, `BulkActionBar`, the toasts (`containerStyle` in `ToastProvider`), the issues filter
+  bar (`top-[var(--safe-t)]`) and the logged-out pages. A new fixed/sticky surface does the same. The
+  insets are 0 in a browser tab, so a desktop is pixel-identical. Full-height layouts use
+  `min-h-[var(--app-vh)]`, never `min-h-screen` / `100vh`.
+- **theme-color** is the header's painted colour (`lib/theme-color.ts`): one tag per
+  `prefers-color-scheme`, then `ThemeProvider` points both at the theme picked in the app.
+- **Touch sizing (globals.css "TOUCH SIZING").** Below `lg` (1024 px, where the nav becomes a sheet) or
+  on any coarse pointer: text fields use 16 px text (iOS zooms on focus below that) and fields, buttons,
+  tabs, menu items, options, `summary` and every link inside a `<nav>` are ≥ 44×44 px. It is unlayered
+  CSS on purpose, so it beats the `h-7`/`text-xs` utilities on hundreds of controls; a desktop with a
+  mouse keeps its density. The `Switch` keeps its look with an invisible `::before` hit area; give any
+  other control whose look must stay small (an × inside a chip or a field) `className="touch-compact"`
+  for the same. The `touch:` Tailwind variant (same query) is for local fixes, e.g. `FlowSummary`'s
+  steps (`touch:min-h-11 touch:items-center`). **Never disable zoom** (`maximumScale`/`userScalable`).
+- **Gestures:** `touch-action: manipulation` (no double-tap zoom delay; pinch stays),
+  `text-size-adjust: 100%`, no tap highlight, and `overscroll-behavior-y: none` in standalone.
 
 ### Keyboard shortcuts
 
@@ -1603,7 +1641,7 @@ identity-provider SDK and no provider-specific component** — every IdP configu
   created with a colliding slug and the shim can never shadow a real zone.
 
 - **Page gating:** `proxy.ts` allows `/login`, `/unauthorized`, `/pending`, `/reauth/done`, `/api/`,
-  `/auth/refresh`, `/_next/`, `/favicon`, `/Monitor-Logo`, `/sso/` and redirects everything
+  `/auth/refresh`, `/_next/`, `/favicon`, `/Monitor-Logo`, `/sso/`, `/manifest.webmanifest`, `/icons/` and redirects everything
   else to `/login?next=<path+search>` when `mon-logged-in` is absent. It only gates navigation —
   the JWT is validated server-side. It also stamps the `x-mon-pathname` request header, which
   the root layout (navbar fallback height) and `not-found.tsx` read.

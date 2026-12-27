@@ -3,6 +3,15 @@
 /* Use .dark class for Tailwind dark: variants */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* `touch:` — phones/tablets (below lg) and any coarse pointer: the same query as
+   the TOUCH SIZING block at the bottom of this file. For the few places that
+   need a local adjustment once their controls are 44px tall. */
+@custom-variant touch {
+  @media (max-width: 1023px), (pointer: coarse) {
+    @slot;
+  }
+}
+
 :root {
   --background: #fafafa;
   --foreground: #171717;
