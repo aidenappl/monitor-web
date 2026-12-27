@@ -843,7 +843,7 @@ function LiveTail() {
                         role="log"
                         aria-live="off"
                         aria-label="Live events. Pause to read without the list moving."
-                        className={`min-h-[320px] max-h-[calc(100vh-320px)] overflow-y-auto transition-opacity ${stale && events.length > 0 ? "opacity-60" : ""}`}
+                        className={`min-h-[320px] max-h-[calc(var(--app-vh)-320px)] overflow-y-auto transition-opacity ${stale && events.length > 0 ? "opacity-60" : ""}`}
                     >
                         {events.length === 0 ? (
                             refusal ? null : (

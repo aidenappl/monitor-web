@@ -32,7 +32,7 @@ export function BulkActionBar({
     <div
       role="region"
       aria-label={`Bulk actions for ${count} selected ${noun}${count === 1 ? "" : "s"}`}
-      className="fixed inset-x-0 bottom-4 z-40 flex justify-center px-4 pointer-events-none"
+      className="fixed inset-x-0 bottom-[calc(1rem+var(--safe-b))] z-40 flex justify-center pl-[calc(1rem+var(--safe-l))] pr-[calc(1rem+var(--safe-r))] pointer-events-none"
     >
       <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-2 rounded-xl border border-zinc-200 bg-white/95 px-3 py-2 shadow-2xl backdrop-blur dark:border-zinc-700 dark:bg-zinc-900/95 animate-slide-up">
         <span className="px-1 text-sm font-medium tabular-nums text-zinc-900 dark:text-zinc-100">

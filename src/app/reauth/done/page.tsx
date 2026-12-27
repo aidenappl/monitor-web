@@ -26,7 +26,7 @@ export default function ReauthDonePage() {
   }, []);
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4">
+    <main className="flex min-h-[var(--app-vh)] items-center justify-center px-4">
       <div className="w-full max-w-sm rounded-xl border border-border-strong bg-surface p-6 text-center shadow-sm">
         <FontAwesomeIcon icon={faCircleCheck} className="mx-auto mb-3 h-8 w-8 text-healthy" aria-hidden />
         <h1 className="text-lg font-semibold text-primary">You&apos;re signed in again</h1>

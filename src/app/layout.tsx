@@ -113,7 +113,7 @@ export default async function RootLayout({
             <AuthProvider>
               <RememberedZoneProvider initial={rememberedZone}>
               <ConfirmProvider>
-              <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+              <div className="min-h-[var(--app-vh)] bg-zinc-50 dark:bg-zinc-950">
                 {/* The first Tab stop on every page with a navbar: without it a
                     keyboard user walks the logo, scope switcher, every nav link,
                     the health pill, theme and avatar before reaching anything
@@ -121,7 +121,7 @@ export default async function RootLayout({
                 {!navbarless && (
                   <a
                     href="#content"
-                    className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+                    className="sr-only focus:not-sr-only focus:fixed focus:left-[calc(0.75rem+var(--safe-l))] focus:top-[calc(0.75rem+var(--safe-t))] focus:z-[100] focus:rounded-md focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
                   >
                     Skip to content
                   </a>

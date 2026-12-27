@@ -8,7 +8,7 @@ import { reportError } from "@/services/monitor.service";
 // palette mirrors the app's light-first zinc + blue, with the OS preference
 // standing in for the `mon-appearance` cookie it cannot read here.
 const STYLES = `
-  .ge-body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+  .ge-body { margin: 0; min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center;
     background: #fafafa; color: #18181b; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
   .ge-main { max-width: 480px; padding: 32px 16px; }
   .ge-kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #a1a1aa; margin: 0 0 8px; }
