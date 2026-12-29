@@ -35,7 +35,7 @@ export default function Page() {
   const checkFailed = !isLoading && !user && hasSession === true;
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-6 bg-background px-6 text-center">
+    <main className="flex min-h-[var(--app-vh)] flex-col items-center justify-center gap-6 bg-background px-6 text-center">
       <Image
         // Transparent, as the navbar uses: the Dark tile is a black square on
         // the light theme.

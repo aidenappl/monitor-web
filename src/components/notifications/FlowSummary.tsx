@@ -20,7 +20,7 @@ interface FlowSummaryProps {
 }
 
 const STEP =
-    "inline-flex items-baseline gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+    "inline-flex items-baseline touch:min-h-11 touch:items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
 
 /**
  * "How does an alert reach a person?" in one line: rules → policies → channels,

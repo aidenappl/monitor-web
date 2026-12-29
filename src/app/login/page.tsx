@@ -415,7 +415,7 @@ function WaitingCard({ provider, children }: { provider: string | null; children
  */
 function Shell({ banner, children }: { banner?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <main className="min-h-screen flex flex-col items-center px-4 sm:px-8 bg-background">
+    <main className="min-h-[var(--app-vh)] flex flex-col items-center px-4 sm:px-8 pt-[var(--safe-t)] pb-[var(--safe-b)] bg-background">
       <div className="w-full max-w-sm flex flex-1 flex-col items-center justify-center py-8">
         <div className="flex items-center gap-3 mb-6">
           <Image

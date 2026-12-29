@@ -395,7 +395,7 @@ export function EventDetailPanel({ event, onClose, onPrev, onNext, onAddFilter, 
                 aria-modal="true"
                 aria-label={`Event ${event.name}`}
                 tabIndex={-1}
-                className="focus:outline-none fixed top-0 right-0 h-full w-full max-w-[600px] bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl z-50 flex flex-col animate-slide-in-right overflow-hidden"
+                className="focus:outline-none fixed top-0 right-0 h-full w-full max-w-[600px] pt-[var(--safe-t)] pr-[var(--safe-r)] pb-[var(--safe-b)] bg-white dark:bg-zinc-900 border-l border-zinc-200 dark:border-zinc-800 shadow-2xl z-50 flex flex-col animate-slide-in-right overflow-hidden"
             >
                 {/* Header */}
                 <div className="px-5 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-start gap-3 shrink-0">

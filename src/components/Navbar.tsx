@@ -466,7 +466,7 @@ function MobileSheet({
     }, [onClose, triggerRef]);
 
     return createPortal(
-        <div className="fixed inset-x-0 bottom-0 top-14 z-40 lg:hidden">
+        <div className="fixed inset-x-0 bottom-0 top-[var(--top-h)] z-40 lg:hidden">
             <div className="absolute inset-0 bg-black/40" aria-hidden="true" onClick={onClose} />
             <div
                 ref={panelRef}
@@ -643,7 +643,7 @@ export function Navbar() {
 
     return (
         <>
-        <header className="sticky top-0 z-40 border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
+        <header className="sticky top-0 z-40 pt-[var(--safe-t)] pl-[var(--safe-l)] pr-[var(--safe-r)] border-b border-zinc-200 dark:border-zinc-800 bg-white/80 dark:bg-zinc-900/80 backdrop-blur-md">
             <div className="mx-auto flex h-14 max-w-8xl items-center justify-between px-4 sm:px-6 lg:px-10">
                 {/* Left: Logo + nav */}
                 <div className="flex min-w-0 items-center gap-4 xl:gap-6">
@@ -766,7 +766,7 @@ export function Navbar() {
 
             {mobileNavOpen && (
                 <MobileSheet onClose={closeMobile} triggerRef={hamburgerRef}>
-                    <nav aria-label="Main" className="flex flex-col p-2 gap-0.5">
+                    <nav aria-label="Main" className="flex flex-col gap-0.5 p-2 pb-[calc(0.5rem+var(--safe-b))] pl-[calc(0.5rem+var(--safe-l))] pr-[calc(0.5rem+var(--safe-r))]">
                         {/* The phone's copy of the scope control — the header
                             one is hidden below sm. It renders null on the
                             zone-agnostic pages exactly as that one does. */}

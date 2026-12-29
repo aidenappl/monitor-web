@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Geist, Geist_Mono } from "next/font/google";
 import { cookies, headers } from "next/headers";
@@ -20,6 +20,7 @@ import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { ReauthProvider } from "@/components/Reauth";
 import { RememberedZoneProvider } from "@/context/RememberedZoneContext";
 import { ZONE_COOKIE } from "@/tools/routing.tools";
+import { THEME_COLOR } from "@/lib/theme-color";
 
 // The stylesheet above replaces the runtime injection; don't add a second copy.
 faConfig.autoAddCss = false;
@@ -41,19 +42,35 @@ export const metadata: Metadata = {
   // appends the product name. With one fixed title, every tab, history entry
   // and screen-reader page announcement read the same.
   title: { template: "%s · Monitor", default: "Monitor" },
+  applicationName: "Monitor",
   description: "Event monitoring and observability dashboard",
+  // The manifest and apple-touch-icon are <link>s in <head> below (the
+  // manifest needs crossOrigin, which `metadata.manifest` cannot set).
   icons: {
     icon: [
       { url: "/favicon/favicon-96x96.png", sizes: "96x96", type: "image/png" },
       { url: "/favicon/favicon.svg", type: "image/svg+xml" },
     ],
     shortcut: "/favicon/favicon.ico",
-    apple: { url: "/favicon/apple-touch-icon.png", sizes: "180x180" },
   },
-  manifest: "/favicon/site.webmanifest",
-  appleWebApp: {
-    title: "Monitor",
-  },
+  // Added to the Home Screen it opens standalone, under a translucent status
+  // bar: globals.css "installed iPhone app" pads every edge-pinned surface.
+  appleWebApp: { capable: true, title: "Monitor", statusBarStyle: "black-translucent" },
+  formatDetection: { telephone: false },
+};
+
+export const viewport: Viewport = {
+  // The device's scheme picks one before the page runs; ThemeProvider then
+  // points both at the theme picked in the app.
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: THEME_COLOR.light },
+    { media: "(prefers-color-scheme: dark)", color: THEME_COLOR.dark },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  // Run under the status bar / home indicator; the safe-area insets pad it back.
+  // Never maximumScale / userScalable: pinch zoom stays.
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({
@@ -84,6 +101,11 @@ export default async function RootLayout({
         {/* Resolve "system" before first paint so dark-OS users don't get a
             white frame while waiting for hydration. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/* Browsers fetch the manifest without cookies unless asked. proxy.ts
+            also leaves /manifest.webmanifest and /icons/ open, so an install
+            from the login page works too. */}
+        <link rel="manifest" href="/manifest.webmanifest" crossOrigin="use-credentials" />
+        <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" sizes="180x180" />
       </head>
       <body>
         <ThemeProvider initialTheme={appearance}>
@@ -91,7 +113,7 @@ export default async function RootLayout({
             <AuthProvider>
               <RememberedZoneProvider initial={rememberedZone}>
               <ConfirmProvider>
-              <div className="min-h-screen bg-zinc-50 dark:bg-zinc-950">
+              <div className="min-h-[var(--app-vh)] bg-zinc-50 dark:bg-zinc-950">
                 {/* The first Tab stop on every page with a navbar: without it a
                     keyboard user walks the logo, scope switcher, every nav link,
                     the health pill, theme and avatar before reaching anything
@@ -99,7 +121,7 @@ export default async function RootLayout({
                 {!navbarless && (
                   <a
                     href="#content"
-                    className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[100] focus:rounded-md focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
+                    className="sr-only focus:not-sr-only focus:fixed focus:left-[calc(0.75rem+var(--safe-l))] focus:top-[calc(0.75rem+var(--safe-t))] focus:z-[100] focus:rounded-md focus:bg-blue-600 focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:text-white focus:shadow-lg focus:outline-none focus:ring-2 focus:ring-white"
                   >
                     Skip to content
                   </a>

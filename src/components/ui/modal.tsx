@@ -183,7 +183,7 @@ export function Modal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-3 sm:p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 px-[calc(0.75rem+var(--safe-l))] pt-[calc(0.75rem+var(--safe-t))] pb-[calc(0.75rem+var(--safe-b))] sm:px-[calc(1rem+var(--safe-l))] sm:pt-[calc(1rem+var(--safe-t))] sm:pb-[calc(1rem+var(--safe-b))]"
       // The backdrop is a pointer convenience, not a control: Escape and the
       // footer's Cancel are the accessible ways out.
       role="presentation"
@@ -195,7 +195,7 @@ export function Modal({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className={`bg-surface border border-border-strong rounded-xl p-5 sm:p-6 w-full ${widthClass} shadow-2xl max-h-[90vh] overflow-y-auto`}
+        className={`bg-surface border border-border-strong rounded-xl p-5 sm:p-6 w-full ${widthClass} shadow-2xl max-h-[calc(var(--app-vh)*0.9-var(--safe-t)-var(--safe-b))] overflow-y-auto`}
         // Without this, a click anywhere inside the panel bubbles to the backdrop
         // and closes the dialog — including a click on a form field.
         onClick={(e) => e.stopPropagation()}

@@ -6,6 +6,14 @@ export function ToastProvider() {
     return (
         <Toaster
             position="bottom-right"
+            // react-hot-toast's default 16px inset, plus the home indicator and
+            // (landscape) the sensor housing on an installed iPhone app.
+            containerStyle={{
+                top: "calc(16px + var(--safe-t))",
+                right: "calc(16px + var(--safe-r))",
+                bottom: "calc(16px + var(--safe-b))",
+                left: "calc(16px + var(--safe-l))",
+            }}
             toastOptions={{
                 style: {
                     background: "var(--background)",
